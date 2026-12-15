@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}教師ダッシュボード | Teach-to-Learn AI Lab{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header" style="margin-bottom:0.4rem;">
+    <h1 style="margin:0;font-size:1.3rem;">教師用 思考プロセス監査・単元管理ダッシュボード（Phase 0 / 4 / 6）</h1>
+    <button type="button" class="btn btn-outline btn-sm" id="refresh-dashboard-btn">最新データに更新</button>
+  </div>
+  <p class="muted" style="margin:0;">
+    「最終提出物」だけでなく、<strong>生徒がAIに教えた思考プロセス</strong>、<strong>個人RAGへの定着度</strong>、<strong>答案採点(④-A)とログ監査(④-B)のダブルチェック差異アラート</strong>を確認できます。
+  </p>
+</div>
+
+<div class="grid-4" style="margin-bottom:1rem;">
+  <div class="kpi-card">
+    <div class="kpi-label">学習セッション数</div>
+    <div class="kpi-value" id="kpi-sessions">-</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">代理受験 完了数</div>
+    <div class="kpi-value" id="kpi-evaluated">-</div>
+  </div>
+  <div class="kpi-card" style="border-color:var(--fail-border);background:var(--fail-bg);">
+    <div class="kpi-label" style="color:var(--fail-text);">ダブルチェック差異アラート</div>
+    <div class="kpi-value" style="color:var(--fail-text);" id="kpi-alerts">-</div>
+  </div>
+  <div class="kpi-card" style="border-color:var(--out-border);background:var(--out-bg);">
+    <div class="kpi-label" style="color:var(--out-text);">最終レポート提出数</div>
+    <div class="kpi-value" style="color:var(--out-text);" id="kpi-reports">-</div>
+  </div>
+</div>
+
+<!-- Alerts Section -->
+<div class="card" id="alerts-card">
+  <div class="card-header">
+    <h2 class="card-title">ダブルチェック差異アラート（要確認ログ）</h2>
+    <span class="pill pill-warn">Solution ④-A vs ④-B 突合</span>
+  </div>
+  <div id="alerts-list" class="muted">読み込み中...</div>
+</div>
+
+<!-- Student Roster -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">生徒別 思考プロセス &amp; 理解度一覧</h2>
+    <select id="filter-unit" style="width:auto;min-width:230px;">
+      <option value="">すべての単元</option>
+      {% for u in units %}
+        <option value="{{ u.id }}">{{ u.title }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>生徒</th>
+          <th>単元</th>
+          <th>フェーズ / 試行</th>
+          <th>対話 &amp; 個人RAG</th>
+          <th>確定スコア</th>
+          <th>不足概念・誤概念</th>
+          <th>最終レポート</th>
+          <th>詳細監査</th>
+        </tr>
+      </thead>
+      <tbody id="students-table-body">
+        <tr><td colspan="8" class="muted">読み込み中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- AI Model, Knowledge Level & Cost Optimization Console -->
+<div class="card" id="ai-console-card">
+  <div class="card-header">
+    <h2 class="card-title">AIモデル・背景知識レベル・コスト最適化コンソール</h2>
+    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline btn-sm preset-btn" data-preset="eco">推奨：超低コスト＆無知生徒</button>
+      <button type="button" class="btn btn-outline btn-sm preset-btn" data-preset="strict">高精度・全件二重監査</button>
+      <button type="button" class="btn btn-outline btn-sm preset-btn" data-preset="minimal">極限ミニマムコスト</button>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:0;">
+    <code>.env</code> の初期設定をベースに、先生側のコンソールから各AIのモデル・背景知識レベル（生徒AIはデフォルト完全無知／採点AIは専門教員）・コスト削減機能を即時変更・保存できます。
+  </p>
+
+  <!-- Live Cost & Token Telemetry -->
+  <div class="grid-4" style="margin-bottom:1rem;">
+    <div class="kpi-card">
+      <div class="kpi-label">推定APIコスト（円 / USD）</div>
+      <div class="kpi-value" id="usage-cost">¥0.000</div>
+      <div class="muted" id="usage-calls">呼出 0回</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">入力 / 出力トークン</div>
+      <div class="kpi-value" style="font-size:1.1rem;" id="usage-tokens">0 / 0</div>
+      <div class="muted">思考オフ＆履歴上限で圧縮</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Embedding キャッシュ</div>
+      <div class="kpi-value" style="font-size:1.1rem;" id="usage-emb">0 Hit / 0 API</div>
+      <div class="muted">重複ベクトル計算を削減</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">監査スキップ / バッチ削減</div>
+      <div class="kpi-value" style="font-size:1.1rem;" id="usage-saved">0回 / 0回</div>
+      <div class="muted">スマート監査 &amp; 一括受験</div>
+    </div>
+  </div>
+
+  <form id="ai-config-form">
+    <div class="grid-2">
+      <div class="chunk-item">
+        <h3 style="margin-top:0;font-size:0.98rem;">生徒側AI（知識ゼロ側・軽量モデル推奨）</h3>
+        <div class="form-group">
+          <label for="cfg-student-knowledge">生徒側AIの背景知識レベル</label>
+          <select id="cfg-student-knowledge"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-student-persona">Solution ① 生徒役AI モデル</label>
+          <select id="cfg-model-student-persona" class="model-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-extractor">Solution ② 知識抽出AI モデル</label>
+          <select id="cfg-model-extractor" class="model-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-proxy-exam">Solution ③ 代理受験AI モデル</label>
+          <select id="cfg-model-proxy-exam" class="model-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-report-coach">Phase 6 壁打ちパートナー モデル</label>
+          <select id="cfg-model-report-coach" class="model-select"></select>
+        </div>
+      </div>
+
+      <div class="chunk-item">
+        <h3 style="margin-top:0;font-size:0.98rem;">採点・監査・指導側AI（専門知識側）</h3>
+        <div class="form-group">
+          <label for="cfg-grader-knowledge">採点・監査AIの背景知識レベル</label>
+          <select id="cfg-grader-knowledge"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-grader">Solution ④-A 答案採点AI モデル</label>
+          <select id="cfg-model-grader" class="model-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-auditor">Solution ④-B ログ監査AI モデル</label>
+          <select id="cfg-model-auditor" class="model-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-socrates">Solution ⑥ ソクラテス質問AI モデル</label>
+          <select id="cfg-model-socrates" class="model-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-model-report-eval">Phase 6 最終レポート採点AI モデル</label>
+          <select id="cfg-model-report-eval" class="model-select"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="chunk-item" style="margin-top:0.5rem;">
+      <h3 style="margin-top:0;font-size:0.98rem;">コスト最適化設定</h3>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="cfg-failsafe-mode">フェイルセーフ二重監査（④-B）モード</label>
+          <select id="cfg-failsafe-mode"></select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-max-history">会話履歴スライディングウィンドウ上限（ターン数）</label>
+          <input type="number" id="cfg-max-history" min="2" max="50" value="12" />
+        </div>
+      </div>
+      <div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin-top:0.25rem;">
+        <label style="display:inline-flex;align-items:center;gap:0.4rem;font-weight:500;">
+          <input type="checkbox" id="cfg-disable-thinking" style="width:auto;" checked />
+          生徒側AIの思考トークンを無効化（<code>thinking_budget=0</code>：コスト削減＆事前知識抑止）
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:0.4rem;font-weight:500;">
+          <input type="checkbox" id="cfg-emb-cache" style="width:auto;" checked />
+          Embeddingキャッシュ有効化
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:0.4rem;font-weight:500;">
+          <input type="checkbox" id="cfg-batch-exam" style="width:auto;" checked />
+          代理受験を1回のAPI呼出へバッチ化
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:0.4rem;font-weight:500;color:#b45309;">
+          <input type="checkbox" id="cfg-forbid-copy-paste" style="width:auto;" checked />
+          コピペ禁止モードを有効化（生徒の貼り付け・D&amp;D・問題/対話コピーをブロック）
+        </label>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.75rem;">
+      <button type="submit" class="btn btn-primary">AI設定を保存（即時反映）</button>
+      <button type="button" class="btn btn-outline" id="ai-config-reset-btn">.env デフォルトに戻す</button>
+      <button type="button" class="btn btn-outline btn-sm" id="ai-usage-reset-btn">コスト計測をリセット</button>
+      <span id="ai-config-status" class="muted"></span>
+    </div>
+  </form>
+</div>
+
+<!-- Phase 0: Unit Creator -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Phase 0: 新しい単元・テスト問題・ルーブリック登録</h2>
+  </div>
+  <form id="unit-create-form">
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="new-unit-title">単元タイトル</label>
+        <input type="text" id="new-unit-title" placeholder="例：熱力学第二法則とエントロピー" required />
+      </div>
+      <div class="form-group">
+        <label for="new-unit-theme">テーマ / 科目</label>
+        <input type="text" id="new-unit-theme" placeholder="例：大学基礎物理" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="new-unit-desc">生徒への教え込み指示（単元説明）</label>
+      <textarea id="new-unit-desc" rows="2" placeholder="知識ゼロのAIに何を説明してほしいか記入…"></textarea>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="new-q1-prompt">テスト問題 Q1</label>
+        <input type="text" id="new-q1-prompt" placeholder="AI代理受験用のテスト問題文" required />
+      </div>
+      <div class="form-group">
+        <label for="new-q1-concepts">Q1 重要概念（カンマ区切り）</label>
+        <input type="text" id="new-q1-concepts" placeholder="例：エントロピー, 不可逆過程, 熱効率" required />
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="new-q1-rubric">Q1 正解ルーブリック</label>
+      <input type="text" id="new-q1-rubric" placeholder="正解とみなす評価基準" required />
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="new-report-prompt">Phase 6 最終レポート課題</label>
+        <input type="text" id="new-report-prompt" placeholder="例：対話を踏まえて自分の言葉で考察をまとめよ" />
+      </div>
+      <div class="form-group">
+        <label for="new-report-rubric">Phase 6 レポート評価ルーブリック</label>
+        <input type="text" id="new-report-rubric" placeholder="内容とプロセスの評価基準" />
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">単元を登録する</button>
+    <span id="unit-create-status" class="muted" style="margin-left:0.75rem;"></span>
+  </form>
+</div>
+
+<!-- Detail Inspect Modal -->
+<div class="modal-backdrop" id="inspect-modal">
+  <div class="modal-dialog">
+    <div class="card-header">
+      <h2 class="card-title" id="modal-title">生徒詳細監査ログ</h2>
+      <button type="button" class="btn btn-outline btn-sm" id="modal-close-btn">閉じる</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/teacher.js') }}"></script>
+{% endblock %}

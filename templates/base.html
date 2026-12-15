@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}思考プロセス可視化・生徒別RAG学習プロトタイプ{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>Teach-to-Learn AI Lab</span>
+      <span class="muted" style="color:#94a3b8;font-weight:400;">思考プロセス評価プロトタイプ</span>
+    </a>
+    <nav class="topbar-nav">
+      <a href="/">ホーム</a>
+      <a href="/student">生徒ワークスペース</a>
+      <a href="/teacher">教師ダッシュボード</a>
+      <div class="badges">
+        <span class="badge {{ 'badge-cloud' if backends.data == 'firestore' else 'badge-local' }}">
+          DB: {{ 'Firebase / Firestore' if backends.data == 'firestore' else 'Local SQLite (Demo)' }}
+        </span>
+        <span class="badge {{ 'badge-cloud' if backends.ai == 'gemini' else 'badge-local' }}">
+          AI: {{ 'Google Gemini' if backends.ai == 'gemini' else 'Mock AI (Demo)' }}
+        </span>
+        <span class="badge badge-cloud">RAG: 生徒別ベクトル分離</span>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

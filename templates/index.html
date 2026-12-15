@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1 style="margin-top:0;">AI時代の「思考プロセス」可視化・生徒別RAG学習システム</h1>
+  <p class="muted" style="font-size:0.95rem;">
+    <code>Project.md</code> と <code>Proto type.md</code> に基づき、<strong>「生徒がAIに教える → 生徒専用RAG構築 → AIが代理受験 → フェイルセーフ二重監査 → ソクラテス式補完 → 制御されたレポート作成」</strong>までの一連のサイクルを体験できるプロトタイプです。
+  </p>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">生徒として学習を始める（Phases 1〜6）</h2>
+      <span class="pill pill-purple">生徒専用RAG分離</span>
+    </div>
+    <p class="muted">
+      異なる「生徒ID」で入室すると、対話ログもベクトル知識ノート（RAG）も完全に分離されます。ぜひ2人以上の生徒で比較してみてください。
+    </p>
+    <form action="/student" method="get">
+      <div class="form-group">
+        <label for="student_id">生徒ID（RAG分離キー）</label>
+        <input id="student_id" name="student_id" type="text" value="student-001" required />
+      </div>
+      <div class="form-group">
+        <label for="student_name">生徒氏名</label>
+        <input id="student_name" name="student_name" type="text" value="佐藤 花子" required />
+      </div>
+      <div class="form-group">
+        <label for="unit_id">学習単元（Phase 0 で教師が登録）</label>
+        <select id="unit_id" name="unit_id">
+          {% for u in units %}
+            <option value="{{ u.id }}">{{ u.title }}（{{ u.theme }}）</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">生徒ワークスペースへ入室</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">教師として管理・評価する（Phase 0 / 4 / 6）</h2>
+      <span class="pill pill-warn">ログダブルチェック監査</span>
+    </div>
+    <p class="muted">
+      単元テーマとAI代理受験用テスト・正解ルーブリックの事前登録、全生徒の理解度スコア・誤概念・<strong>ダブルチェック差異アラート</strong>・レポート思考プロセス真正性を確認できます。
+    </p>
+    <div style="margin: 1rem 0;">
+      <div class="chunk-item">
+        <strong>登録済み単元数:</strong> {{ units|length }} 件
+      </div>
+      <div class="chunk-item">
+        <strong>実装済みAIパイプライン:</strong><br />
+        Solution ① 生徒役AI / ② 知識抽出AI / ③ 代理受験AI / ④-A 答案採点 / ④-B ログ監査 / ⑤ 統合評価 / ⑥ ソクラテス問答 / Phase 6 制御レポート
+      </div>
+    </div>
+    <a href="/teacher" class="btn btn-purple">教師ダッシュボードを開く</a>
+  </div>
+</div>
+{% endblock %}

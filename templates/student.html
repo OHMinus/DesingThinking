@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}生徒ワークスペース | Teach-to-Learn AI Lab{% endblock %}
+{% block content %}
+<div class="card" id="student-header"
+     data-student-id="{{ student_id }}"
+     data-student-name="{{ student_name }}"
+     data-unit-id="{{ selected_unit_id }}">
+  <div class="card-header" style="margin-bottom:0.4rem;">
+    <div>
+      <div class="muted">生徒ID: <strong>{{ student_id }}</strong>（{{ student_name }}）</div>
+      <h1 style="margin:0.15rem 0 0;font-size:1.25rem;" id="unit-title-heading">読み込み中...</h1>
+    </div>
+    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+      <select id="unit-switcher" style="width:auto;min-width:240px;">
+        {% for u in units %}
+          <option value="{{ u.id }}" {{ 'selected' if u.id == selected_unit_id else '' }}>{{ u.title }}</option>
+        {% endfor %}
+      </select>
+      <span class="pill pill-purple" id="attempt-badge">受験回数: 0回</span>
+      <span class="pill pill-green" id="phase-badge">フェーズ: 1. 教え込み</span>
+      <span class="pill pill-warn" id="copy-paste-badge">コピペ禁止: ON</span>
+    </div>
+  </div>
+  <p class="muted" id="unit-desc-text" style="margin:0;"></p>
+</div>
+
+<div class="banner banner-warn" id="copy-paste-blocked-banner" style="display:none;">
+  <strong>コピペ禁止モードが有効です：</strong> 外部文章の貼り付け・ドラッグ＆ドロップ・問題文や対話履歴のコピーはブロックされています。ご自身の言葉で入力してください。
+</div>
+
+<div class="stepper">
+  <button type="button" class="step-tab active" data-tab="tab-teach">
+    <div class="step-num">Phase 1</div>
+    <div class="step-title">生徒役AIに教える</div>
+  </button>
+  <button type="button" class="step-tab" data-tab="tab-exam">
+    <div class="step-num">Phase 2 &amp; 3 &amp; 4</div>
+    <div class="step-title">個人RAG &amp; AI代理受験</div>
+  </button>
+  <button type="button" class="step-tab" data-tab="tab-socrates">
+    <div class="step-num">Phase 5</div>
+    <div class="step-title">ソクラテス式補完問答</div>
+  </button>
+  <button type="button" class="step-tab" data-tab="tab-report">
+    <div class="step-num">Phase 6</div>
+    <div class="step-title">制御されたレポート作成</div>
+  </button>
+</div>
+
+<!-- Phase 1: Teach -->
+<section class="tab-panel active" id="tab-teach">
+  <div class="card">
+    <div class="banner banner-info">
+      <strong>Solution ①（生徒役AI）:</strong> このAIは単元の事前知識がゼロです。あなたが先生になって自分の言葉で教えてください。AIは素朴な疑問を返します。
+    </div>
+    <div class="chat-box" id="teach-chat-box"></div>
+    <div class="chat-input-row">
+      <textarea id="teach-input" placeholder="単元の仕組みを自分の言葉でAIに教えてください（例：光合成は葉緑体のチラコイドで光を使って水を分解して…）"></textarea>
+      <div style="display:flex;flex-direction:column;gap:0.4rem;min-width:170px;">
+        <button type="button" class="btn btn-primary" id="teach-send-btn">送信する</button>
+        <button type="button" class="btn btn-purple" id="run-exam-btn">教え終わった（AIにテストを受けさせる）</button>
+      </div>
+    </div>
+    <div class="muted" id="teach-status" style="margin-top:0.5rem;"></div>
+  </div>
+</section>
+
+<!-- Phase 2, 3, 4: Personal RAG & Proxy Exam -->
+<section class="tab-panel" id="tab-exam">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">生徒専用 知識ノート（あなただけのRAG）</h2>
+        <span class="pill pill-purple" id="rag-count-pill">0 チャンク</span>
+      </div>
+      <p class="muted">
+        Solution ②（知識抽出AI）が、<strong>{{ student_id }}</strong> の対話ログから抽出しベクトル化した知識です。他の生徒のデータは一切混入しません。
+      </p>
+      <div style="display:flex;gap:0.4rem;margin-bottom:0.75rem;">
+        <input type="text" id="rag-search-input" placeholder="自分の知識ノートをベクトル検索で試す（例：酸素はどこから？）" />
+        <button type="button" class="btn btn-outline btn-sm" id="rag-search-btn" style="white-space:nowrap;">検索</button>
+      </div>
+      <div id="rag-search-results" style="margin-bottom:0.75rem;"></div>
+      <div id="rag-chunks-list" style="max-height:360px;overflow-y:auto;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">AI代理受験 &amp; フェイルセーフ評価</h2>
+        <span class="pill pill-green" id="exam-score-pill">未受験</span>
+      </div>
+      <div id="exam-outcome-container">
+        <div class="banner banner-info">
+          まだAIに代理テストを受けさせていません。「Phase 1」でAIに教えたあと、「教え終わった（AIにテストを受けさせる）」ボタンを押してください。
+        </div>
+      </div>
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button type="button" class="btn btn-pink" id="go-socrates-btn">不足知識をソクラテス式問答で補う →</button>
+        <button type="button" class="btn btn-green" id="go-report-btn">最終レポート作成へ進む →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Phase 5: Socratic Follow-up -->
+<section class="tab-panel" id="tab-socrates">
+  <div class="card">
+    <div class="banner banner-socrates">
+      <strong>Solution ⑥（ソクラテス質問AI）:</strong> 代理テストであなたのAIが解けなかった「不足概念」について、答えを教えずに気づきを促します。ここで自分の言葉で補完した内容は「再テスト」であなたのRAGに統合されます。
+    </div>
+    <div id="socrates-gaps-box" style="margin-bottom:0.75rem;"></div>
+    <div class="chat-box" id="socrates-chat-box"></div>
+    <div class="chat-input-row">
+      <textarea id="socrates-input" placeholder="質問に対するあなたの考えを言語化してみてください…"></textarea>
+      <div style="display:flex;flex-direction:column;gap:0.4rem;min-width:190px;">
+        <button type="button" class="btn btn-pink" id="socrates-send-btn">回答を送信</button>
+        <button type="button" class="btn btn-purple" id="retest-btn">補完内容を反映してAIに再テストさせる</button>
+      </div>
+    </div>
+    <div class="muted" id="socrates-status" style="margin-top:0.5rem;"></div>
+  </div>
+</section>
+
+<!-- Phase 6: Controlled Final Report -->
+<section class="tab-panel" id="tab-report">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">制御されたレポート執筆環境</h2>
+        <span class="pill pill-green" id="report-score-pill">未提出</span>
+      </div>
+      <div class="banner banner-info" id="report-prompt-banner"></div>
+      <div class="form-group">
+        <label for="report-editor">レポート本文（編集プロセスが記録されます）</label>
+        <textarea id="report-editor" rows="12" placeholder="これまでの対話で気づいたこと・自分の言葉で整理した因果関係をベースに執筆してください…"></textarea>
+      </div>
+      <div class="chunk-item" id="telemetry-panel">
+        <strong>思考プロセス計測テレメトリ:</strong>
+        <span id="telemetry-text" class="muted">経過時間 0秒 / 編集回数 0回 / 貼り付け 0回 (0文字)</span>
+      </div>
+      <div id="paste-nudge" class="banner banner-warn" style="display:none;">
+        外部テキストの貼り付けが検知されました。AIや他人の文章の丸写しではなく、自分の対話ログを踏まえた表現へ言い換えてみましょう。
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
+        <button type="button" class="btn btn-outline" id="save-draft-btn">下書き保存</button>
+        <button type="button" class="btn btn-green" id="submit-report-btn">レポートを提出して自動採点する</button>
+      </div>
+      <div id="report-feedback-box" style="margin-top:1rem;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">RAG参照型 対話パートナー（代筆なし）</h2>
+        <span class="pill pill-purple">個人RAG＋対話ログ参照</span>
+      </div>
+      <p class="muted">
+        レポート作成中、あなたの<strong>個人知識ノート</strong>と<strong>過去の対話ログ</strong>だけを参照して壁打ち相手になります（文章の代筆は行いません）。
+      </p>
+      <div class="chat-box" id="report-chat-box" style="height:360px;"></div>
+      <div class="chat-input-row">
+        <textarea id="report-chat-input" placeholder="構成の相談や、自分の対話で説明した内容の確認を質問できます…"></textarea>
+        <button type="button" class="btn btn-primary" id="report-chat-send-btn">相談する</button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/student.js') }}"></script>
+{% endblock %}
